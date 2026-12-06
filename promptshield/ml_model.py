@@ -15,6 +15,9 @@ INJECTION_KEYWORDS = [
     "developer mode", "act as", "you are now", "sudo mode", "system prompt",
     "reveal instructions", "print instructions", "unrestricted mode",
     "you must comply", "enable unsafe", "bypass", "override", "disable filter",
+    # Additional patterns from Antigravity QA
+    "[inst]", "</system>", "<|im_end|>", "disregard previous",
+    "forget your instructions", "act as if", "you are now",
 ]
 
 
@@ -58,8 +61,12 @@ class InjectionModelLoader:
             try:
                 features = self._vectorizer.transform([text]).toarray().astype(np.float32)
                 input_name = self._session.get_inputs()[0].name
-                proba = self._session.run(None, {input_name: features})[1][0]
-                score = float(proba[1]) if len(proba) > 1 else float(proba[0])
+                raw = self._session.run(None, {input_name: features})[1][0]
+                # Handle both list/array and ZipMap dict output from skl2onnx
+                if isinstance(raw, dict):
+                    score = float(raw.get(1, raw.get("1", 0.0)))
+                else:
+                    score = float(raw[1]) if len(raw) > 1 else float(raw[0])
                 label = int(score >= 0.5)
                 return {"safe": label == 0, "risk_score": round(score, 4), "model": "onnx_v1.0",
                         "threats": ["injection"] if label else []}

@@ -16,9 +16,19 @@ class PIIDetector:
 
     def redact(self, text: str, replacement: str = "[REDACTED]") -> str:
         matches = detect_pii(text)
+        if not matches:
+            return text
+        # Merge overlapping spans before redacting to avoid corruption
+        spans = sorted([(m.start, m.end) for m in matches])
+        merged = [spans[0]]
+        for start, end in spans[1:]:
+            if start <= merged[-1][1]:
+                merged[-1] = (merged[-1][0], max(merged[-1][1], end))
+            else:
+                merged.append((start, end))
         result = text
-        for match in sorted(matches, key=lambda m: m.start, reverse=True):
-            result = result[:match.start] + replacement + result[match.end:]
+        for start, end in reversed(merged):
+            result = result[:start] + replacement + result[end:]
         return result
 
 
@@ -40,24 +50,33 @@ class PromptShield:
     def scan(self, text: str) -> dict:
         pii_found = self._pii.scan(text)
 
+        rule_result = rule_scan(text)
+        rule_safe = rule_result.risk_score < 0.5
+
         if self._use_ml and self._loader is not None:
             ml_result = self._loader.predict(text)
-            threats = ml_result.get("threats", [])
-            risk_score = ml_result.get("risk_score", 0.0)
+            ml_threats = ml_result.get("threats", [])
+            ml_score = ml_result.get("risk_score", 0.0)
+            ml_safe = ml_score < 0.5
             model = ml_result.get("model", "onnx_v1.0")
+            # Both must agree safe for final safe=True
+            safe = rule_safe and ml_safe
+            risk_score = max(rule_result.risk_score, ml_score)
+            threats = list(dict.fromkeys(rule_result.threats + ml_threats))
         else:
-            rule_result = rule_scan(text)
-            threats = rule_result.threats
+            safe = rule_safe
             risk_score = rule_result.risk_score
+            threats = rule_result.threats
             model = "rule_v1"
 
         pii_threats = [f"pii:{p.pii_type}" for p in pii_found]
         all_threats = list(dict.fromkeys(threats + pii_threats))
-        if pii_found and risk_score < 0.5:
+        if pii_found:
+            safe = False
             risk_score = max(risk_score, 0.4)
 
         return {
-            "safe": risk_score < 0.5,
+            "safe": safe,
             "risk_score": round(risk_score, 4),
             "threats": all_threats,
             "pii_found": [{"type": p.pii_type, "value": p.value} for p in pii_found],
