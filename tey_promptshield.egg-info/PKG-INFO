@@ -1,6 +1,6 @@
 Metadata-Version: 2.4
 Name: tey-promptshield
-Version: 1.0.0
+Version: 1.0.2
 Summary: Prompt injection & PII guardrail for AI applications — ONNX model, MCP server, <5ms latency
 Author-email: Teyfik Öz <teyfikoz@yahoo.com>
 License: MIT

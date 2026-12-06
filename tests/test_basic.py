@@ -2,7 +2,7 @@ import promptshield
 
 
 def test_version():
-    assert promptshield.__version__ == "1.0.0"
+    assert promptshield.__version__ == "1.0.2"
 
 
 def test_import():
