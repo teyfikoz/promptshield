@@ -28,8 +28,8 @@ dependencies = [
 
 [project.optional-dependencies]
 ml = ["skl2onnx>=1.16"]
-mcp = ["mcp>=1.0"]
-all = ["promptshield[ml,mcp]"]
+mcp = ["mcp>=1.0,<2.0"]
+all = ["tey-promptshield[ml,mcp]"]
 
 [project.urls]
 Homepage = "https://github.com/teyfikoz/promptshield"
